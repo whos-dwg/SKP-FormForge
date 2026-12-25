@@ -1,0 +1,27 @@
+{
+  "name": "skp-formforge",
+  "version": "1.7.0",
+  "private": true,
+  "description": "Visual furniture modeling canvas for SketchUp 2025 — multi-view reference cards, local parametric and mesh editing, proportion calibration, and optional Codex & Tripo3D workflows.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/whos-dwg/SKP-FormForge.git"
+  },
+  "homepage": "https://github.com/whos-dwg/SKP-FormForge#readme",
+  "bugs": {
+    "url": "https://github.com/whos-dwg/SKP-FormForge/issues"
+  },
+  "scripts": {
+    "test": "node --test tests/test_*.cjs",
+    "test:ui": "node --test tests/test_panel.cjs tests/test_canvas.cjs",
+    "test:ruby": "python scripts/run_tests.py",
+    "build": "python scripts/package.py --formforge"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "playwright": "1.62.1"
+  }
+}

@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 驗證範圍與已知限制
+    url: https://github.com/whos-dwg/SKP-FormForge/blob/main/docs/VALIDATION.md
+    about: 回報前可先查看已驗證環境與目前限制

@@ -1,0 +1,45 @@
+name: 問題回報（Bug Report）
+description: 回報外掛、離線畫布、SketchUp 預覽或雲端連線異常
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: 請勿在回報中貼上 Tripo3D API Key、登入憑證或未獲授權的客戶圖片。
+  - type: dropdown
+    id: env
+    attributes:
+      label: 使用環境
+      options:
+        - SketchUp 2025 外掛（Windows x64）
+        - 離線單頁 HTML（Chrome / Edge）
+        - 開發／測試環境
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: 外掛／畫布版本
+      placeholder: 例如 v1.7.0
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 重現步驟
+      placeholder: |
+        1. 開啟畫布或載入範例模型
+        2. 執行哪個按鈕／分頁
+        3. 觀察到的結果
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 實際錯誤訊息或現象
+      description: 若有紅字提示或 Ruby Console 錯誤，請貼上文字（先移除本機帳號路徑或金鑰）。
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 預期行為

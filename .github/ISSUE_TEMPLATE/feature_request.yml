@@ -1,0 +1,18 @@
+name: 功能提案（Feature Request）
+description: 建議新的建模工具、幾何整理規則或介面改善
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: scenario
+    attributes:
+      label: 使用情境與痛點
+      description: 說明你在家具建模、分件、材質或 SketchUp 匯入時遇到的具體問題。
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 建議做法與驗收條件
+      description: 希望看到的操作流程、輸入條件、拒絕邊界或輸出結果。
+    validations:
+      required: true

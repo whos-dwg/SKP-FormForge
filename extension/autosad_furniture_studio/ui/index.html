@@ -1,0 +1,587 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline';">
+<title>Autosad FormForge</title>
+<link rel="stylesheet" href="panel.css">
+</head>
+<body>
+<header class="bar">
+ <div class="brand"><svg viewBox="0 0 32 32" width="31" height="31" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linejoin="round"><path d="M16 2 29 9.5 29 23 16 30 3 23 3 9.5Z M3 23 16 2 29 23 16 16Z M16 16V30"/></svg><strong>Autosad</strong><span>FormForge</span></div>
+ <label class="project"><input id="title" aria-label="專案名稱" maxlength="160" value="未命名專案" spellcheck="false"><i data-icon="pen"></i></label>
+ <div class="push"></div>
+ <button id="newProject" data-icon="plus">新建</button>
+ <button id="openProject" data-icon="folder">開啟</button>
+ <button id="saveProject" data-icon="save">儲存</button>
+ <span class="line"></span>
+ <button id="account" class="status"><span class="dot"></span><span id="accountText">離線模式</span></button>
+</header>
+<main>
+ <nav class="rail">
+  <button data-tab="create" data-icon="cube" class="on">建模</button>
+  <button data-tab="calibration" data-icon="fit">校形</button>
+  <button data-tab="parts" data-icon="layers">零件</button>
+  <button data-tab="versions" data-icon="history">版本</button>
+  <button id="libraryOpen" data-icon="library">資產庫</button>
+  <div class="push"></div>
+  <button id="help" data-icon="help">說明</button>
+ </nav>
+ <aside>
+  <section data-panel="create">
+   <h2>建立模型<button class="icon" data-icon="collapse" title="收合側欄" data-collapse></button></h2>
+   <div class="scroll">
+    <div class="row"><h3>建模來源</h3><span class="push"></span><small id="sourceType"></small></div>
+    <div class="switch"><button id="sample">範例模型</button><button id="fromPhoto">參考圖片</button></div>
+    <label for="family" class="row"><strong>建模方式</strong><span class="push"></span><small id="modeHint">自由造型</small></label>
+    <select id="family" aria-label="建模方式">
+      <option value="">通用家具</option><option value="cloud3d">雲端 3D 原生拆件（Tripo3D）</option><option value="chair">曲木扶手椅</option><option value="table">鋼桿圓几</option><option value="lamp">立燈／檯燈</option>
+    </select>
+    <div id="recovery" hidden>
+     <strong>上次的雲端任務</strong>
+     <p id="pendingTask"></p>
+     <div class="row"><button id="resumeTask" class="primary">查回原任務</button><button id="forgetTask" class="secondary">清除紀錄</button></div>
+    </div>
+    <section id="cloud3dOptions" hidden>
+     <label class="row"><span>面數品質</span><span class="push"></span><select id="cloudFaceLimit"><option value="15000">輕量（1.5 萬面）</option><option value="30000">標準（3 萬面）</option><option value="50000" selected>精細（5 萬面 · 推薦）</option></select></label>
+     <label class="row"><input type="checkbox" id="cloudPbr"><span>附帶 AI 生成 PBR 貼圖（改為單件含貼圖）</span></label>
+     <label class="row"><input type="checkbox" id="uniformFit" checked><span>等比定尺，保留原始比例</span></label>
+     <p id="scaleNote">多個已知尺寸優先採用總高，再依序採用寬、深。其餘尺寸供對照。</p>
+     <p>Tripo v3.1 detailed 支援 1 至 4 張圖。標出正、側、背面，生成後可在本機對圖。</p>
+     <button id="openTripoSettings" class="secondary wide">設定 Tripo3D API Key</button>
+    </section>
+    <section id="parameters" hidden>
+     <div class="row"><strong>造型參數</strong><span class="push"></span><button id="resetShape">重設</button></div>
+     <div id="shapeFields"></div>
+     <div class="row swatches"><label>框架<input id="frame" type="color"></label><label>主體<input id="accent" type="color"></label></div>
+     <div class="row"><label for="detail">細分精度</label><span class="push"></span><select id="detail"><option value="draft">草模</option><option value="fine" selected>精細</option></select></div>
+     <p>尺寸取自畫布，留白使用預設值。依參數建立新版本，原有零件修改不會帶入。</p>
+    </section>
+    <div id="sampleInfo"><h4 id="sampleName"></h4><p>固定幾何示範，未使用 AI</p></div>
+    <div id="photoInfo" hidden><p>第一張放主視角，其餘可補側面或背面。填入已知尺寸，留白的軸由模型估算。</p>
+     <button id="detailBrief" class="secondary wide" title="將可編輯的細節要求加入文字欄，不會自動送出">加入精細建模要求</button>
+    </div>
+    <button id="importRecipe" class="secondary wide" data-icon="import">匯入模型 JSON</button>
+    <hr>
+    <div class="row"><h3>建模紀錄</h3><span class="push"></span><i data-icon="chat"></i></div>
+    <div id="timeline"></div><div id="messages" role="log"></div>
+   </div>
+   <div class="foot">
+    <p id="browser-banner" hidden>離線模式可編輯範例及 JSON 模型。使用 Codex 建模需在 SketchUp 中開啟。</p><div id="connectionHint"></div>
+    <div id="jobProgress" role="status" hidden></div>
+    <button id="convertSmall" class="wide secondary" hidden>數字是公分？換算為毫米 ×10</button>
+    <button class="wide primary" id="buildParams" hidden>本機生成新版本</button>
+    <button class="wide primary" id="editLocal" data-icon="layers" hidden><span id="editLocalLabel">調整零件</span></button>
+    <button class="wide primary" id="generate" data-icon="cube">建立模型</button>
+    <button class="wide secondary" id="cancel" hidden>取消建模</button>
+   </div>
+  </section>
+  <section data-panel="calibration" hidden>
+   <h2>多視角自動校形<button class="icon" data-icon="collapse" title="收合側欄" data-collapse></button></h2>
+   <div class="scroll">
+    <h3>座椅結構 <small class="push">本機運算</small></h3>
+    <select id="structure" aria-label="座椅結構"><option value="detect">依輪廓判斷</option><option value="advise">AI 決策＋自動回修</option><option value="wrap">弧背軟墊・四腳</option><option value="swivel">包覆椅殼・旋轉底座</option><option value="wood">曲木扶手・四腳</option></select>
+    <p id="adviceNotice" hidden>AI 依圖片和尺寸分件，再比對差異圖、接點與白模。完整驗收需正面、斜視、純側及背面。最多 5 筆請求，使用既有帳戶額度。</p>
+    <div class="row"><h3>參考視角</h3><span class="push"></span><button id="fitAdd" class="secondary" data-icon="plus">加入圖片</button></div>
+    <p>AI 模式支援座椅、直排沙發及腳凳。加入同一件家具的 2 到 4 個角度。用完整去背圖或淺色素底照。斜視請依椅背所在側選方向。</p>
+    <div id="fitImages"></div>
+    <div class="row"><h3>設計尺寸</h3><span class="push"></span><small id="fitUnits">mm</small></div>
+    <div id="fitDims"><label>寬 W<input type="number" step="any"></label><label>深 D<input type="number" step="any"></label><label>高 H<input type="number" step="any"></label><label>座高<input type="number" step="any" id="seatHeight" placeholder="估算"></label></div>
+    <p>先按「新建」可清除舊尺寸。座高留白時以總高的 58% 估算。無背腳凳請填總高。</p>
+    <div id="fitStatus" role="status" aria-live="polite"></div>
+    <details id="whiteEvidence" hidden><summary>查看白模審查與接點</summary><div id="whiteRounds"></div></details>
+   </div>
+   <div class="foot">
+    <p id="fitHelp">每張圖都須達 90% 才標示通過。結果建立為畫布新版本，核對後再送到 SketchUp。</p>
+    <button id="fitStart" class="wide primary">開始自動校形</button>
+    <button id="fitStop" class="wide secondary" hidden>取消校形</button>
+   </div>
+  </section>
+  <section data-panel="parts" hidden>
+   <h2>零件調整<span id="count" class="badge"></span><button class="icon" data-collapse data-icon="collapse" title="收合側欄"></button></h2>
+   <small id="meshStats" aria-live="polite"></small>
+   <button id="suggestSlots" class="secondary" hidden>依外形與照片建議材質</button>
+   <div id="materialBatch" hidden>
+    <div class="row"><small id="batchCount">已選 0 件</small><span class="push"></span><button type="button" id="batchClearSel">取消選取</button></div>
+    <div class="row"><input id="batchSlotName" maxlength="64" autocomplete="off" placeholder="材質槽名稱，如 材質 · 胡桃木"><input type="color" id="batchSlotColor" value="#be9c70" title="材質槽代表色"></div>
+    <button type="button" id="batchApplySlot" class="secondary wide">合併至同一材質槽</button>
+   </div>
+   <div id="parts" class="scroll"></div>
+   <form id="editor" class="foot" hidden>
+    <label>零件名稱<input id="partName" maxlength="64" autocomplete="off" required></label>
+    <label>材質槽<input id="partMaterialGroup" maxlength="64" autocomplete="off" placeholder="例如 材質 01（共用 SketchUp 材質）"></label>
+     <div class="row" id="linkedSlot" hidden><small class="push" id="linkedCount"></small><button type="button" id="detachSlot" class="secondary">解除聯動</button></div>
+    <fieldset><legend>外框尺寸 <small>mm</small></legend><div class="trio" id="partSize"></div></fieldset>
+    <fieldset><legend>中心位置 <small>mm</small></legend><div class="trio" id="partPosition"></div></fieldset>
+    <label class="row">顏色<input type="color" id="partColor"><code id="colorCode"></code></label>
+    <button type="button" class="secondary" id="finishOpen">選用材質預設</button>
+    <label class="row">不透明度<input type="number" id="partOpacity" min="5" max="100" step="any" required aria-label="不透明度百分比"><span>%</span></label>
+    <button type="submit" class="wide primary" data-icon="check">套用為新版本</button>
+   </form>
+  </section>
+  <section data-panel="versions" hidden>
+   <h2>版本紀錄<button class="icon" data-collapse data-icon="collapse" title="收合側欄"></button></h2>
+   <div class="scroll" id="versions"></div>
+   <div class="foot"><div class="row"><button class="secondary" id="renameVersion" data-icon="pen">重新命名</button><button class="secondary" id="removeVersion">移除版本</button></div><p>保留最近 40 版。切換版本只會更新畫布，送出預覽後才會變更 SketchUp 候選。</p><button class="secondary wide" id="exportRecipe" data-icon="download">匯出目前模型 JSON</button></div>
+  </section>
+ </aside>
+ <div id="board" data-mode="select">
+  <div class="world">
+   <svg class="links" width="1" height="1" aria-hidden="true"></svg>
+   <article data-node="brief">
+    <h3 class="handle" data-icon="text">建模要求<span class="push"></span><i data-icon="drag"></i></h3>
+    <div class="inner">
+     <textarea id="brief" rows="4" maxlength="12000" aria-label="建模要求" placeholder="說明家具結構、材質與需要獨立調整的零件…"></textarea>
+     <div class="row"><strong>已知尺寸</strong><select id="unit" aria-label="已知尺寸單位" title="切換單位會換算現有數值"><option value="mm">mm</option><option value="cm">cm</option></select><span class="push"></span><button id="dimensions-button" title="依輸入尺寸縮放目前模型，另存為新版本">套用尺寸</button></div>
+     <div class="trio" id="dimensions"></div>
+    </div>
+    <div class="port out"></div>
+   </article>
+   <article data-node="model">
+    <h3 class="handle" data-icon="cube">模型預覽<span id="revision" class="badge"></span><span class="push"></span><span id="origin"></span><button class="icon" id="expand" title="放大模型預覽" data-icon="expand"></button></h3>
+    <div class="viewport">
+     <canvas id="modelCanvas" aria-label="3D 模型，拖曳旋轉、滾輪縮放、點選零件"></canvas>
+     <div id="modelEmpty" hidden><i data-icon="cube"></i><strong>等待建立模型</strong><p>加入參考圖，或先試用範例模型。</p></div>
+     <div class="views"><button data-view="isometric" class="on">等角</button><button data-view="front">正</button><button data-view="side">側</button><button data-view="top">頂</button></div>
+     <div class="display"><button id="rotate90" class="icon" title="順時針旋轉 90° 校正朝向">90°</button><button id="wire" class="icon" data-icon="wire" title="切換線框"></button><button id="measure" class="icon" data-icon="ruler" title="切換尺寸"></button></div>
+    </div>
+    <div class="model-foot">
+     <div class="row"><h4 id="modelName"></h4><span class="push"></span><button id="cleanOpen" class="primary" hidden>自動整理</button><button id="shapeOpen" class="secondary" hidden>修形與減面</button><button id="comparePhoto" class="secondary" hidden>原圖比對</button><button id="showParts" data-icon="layers">零件</button></div>
+     <div class="row"><code id="extent"></code><span class="push"></span><button id="workshopOpen" class="secondary" hidden>曲木工坊</button><button id="photoFitOpen" class="secondary" hidden>照片比對</button><button id="structureOpen" class="secondary" data-icon="ruler" hidden>結構與定尺</button></div>
+     <div class="row" id="actions" hidden><button class="icon" id="fit-button" title="在 SketchUp 顯示候選" data-icon="fit"></button><button class="icon" id="capture-button" title="擷取 SketchUp 視圖為參考" data-icon="camera"></button><span class="push"></span><button class="secondary" id="discard">捨棄候選</button><button class="secondary" id="skpCopy" title="另存整份 SketchUp 文件，包含其他物件，不改變目前檔案" hidden>另存 SKP 副本</button><button class="primary" id="send">送到 SketchUp 預覽</button><button class="primary" id="accept">接受模型</button></div>
+    </div>
+    <div class="port input1"></div><div class="port input2"></div>
+   </article>
+  </div>
+  <template id="referenceCard"><article>
+    <h3 class="handle" data-icon="image">參考圖片<small class="push"></small><button type="button" class="icon remove-attachment" title="移除參考圖卡片">×</button></h3>
+    <div class="images"></div>
+    <button type="button" class="drop" data-icon="upload"><strong>拖曳或選擇圖片</strong><small>亦可用 Ctrl + V 貼上</small></button>
+    <div class="port out"></div>
+  </article></template>
+  <div id="boardMenu" class="float-ui" role="menu" aria-label="畫布選單" hidden></div>
+  <div class="board-tools">
+   <button class="icon" id="addImage" title="新增參考圖卡片" data-icon="plus-image"></button>
+   <span class="line"></span>
+   <button class="icon on" id="selectTool" title="選取 (V)" data-icon="pointer"></button>
+   <button class="icon" id="panTool" title="平移 (H)" data-icon="hand"></button>
+   <span class="line"></span>
+   <button class="icon" id="minus" title="縮小" data-icon="minus"></button><button data-zoom id="zoom100" title="原始比例">100%</button><button class="icon" id="plus" title="放大" data-icon="plus"></button>
+   <span class="line"></span>
+   <button class="icon" id="fit" title="顯示全部 (F)" data-icon="fit"></button>
+   <button class="icon" id="arrange" title="重排節點" data-icon="arrange"></button>
+  </div>
+  <div id="toast" role="status" hidden></div>
+ </div>
+</main>
+<input type="file" id="imageFiles" multiple accept="image/png,image/jpeg,image/webp" hidden>
+<input type="file" id="jsonFile" accept=".json,application/json" hidden>
+<dialog id="comparison" class="studio-dialog" aria-labelledby="comparisonTitle">
+ <div class="row"><h4 id="comparisonTitle">原圖比對</h4><small class="push" id="compareTitle"></small><button class="icon" id="closeCompare" aria-label="關閉比對">✕</button></div>
+ <div class="compare-grid">
+  <div class="photo-stage"><canvas id="referenceLayer"></canvas><canvas id="differenceLayer" aria-label="模型投影與原圖差異"></canvas></div>
+  <div class="compare-info">
+   <label>參考圖片<select id="compareImage"></select></label>
+   <label>模型視角<select id="compareView"><option value="">請選擇正交視角</option><option value="front">正面</option><option value="side">側面（自動辨向）</option><option value="left">側面 · 朝右</option><option value="right">側面 · 朝左</option><option value="back">背面</option></select></label>
+   <label class="row"><input type="checkbox" id="fitCamera" checked>估算相機俯角與透視</label>
+   <div class="row"><strong id="compareScore">—</strong><small>輪廓重合率</small></div>
+   <div id="zoneScores"></div>
+   <label>疊圖濃度<input type="range" id="opacityMix" min="0" max="100" value="85"></label>
+   <div class="compare-key"><span>重合</span><span>僅照片</span><span>僅模型</span></div>
+   <p id="compareWarning" role="status"></p>
+   <small id="fitDimensions"></small>
+   <div class="row"><select id="anchorAxis" aria-label="定尺基準"><option value="2">高</option><option value="0">寬</option><option value="1">深</option></select><input id="anchorSize" type="number" step="any" min="1" max="10000" aria-label="基準尺寸，毫米"><small>mm</small><button id="applyAnchor" class="secondary">等比定尺</button></div>
+   <small>等比對齊。透視、陰影與遮擋會影響重合率，無法據此判定實際接點或隱藏尺寸。</small>
+   <div class="row"><button class="secondary" id="shapeFromImage">修形與減面</button><button class="primary push" id="matchSlots">檢視材質建議</button></div>
+  </div>
+ </div>
+</dialog>
+<dialog id="slotDialog" class="studio-dialog" aria-labelledby="slotTitle">
+ <div class="row"><h4 id="slotTitle">材質分組建議</h4><span class="push"></span><button class="icon" id="closeSlots" aria-label="取消材質建議">✕</button></div>
+ <div class="row"><p id="slotSource" class="push"></p><label class="row" id="shapeChoice"><input type="checkbox" id="keepSeat">座墊獨立分組</label></div>
+ <div class="slot-grid"><div><canvas id="slotPreview" aria-label="拖曳旋轉，點選零件核對材質"></canvas></div><div id="slotSuggestions"></div></div>
+ <p id="slotMessage" role="status"></p>
+ <div class="row"><small class="push">取消勾選可保留該件原材質。零件及 UV 保持獨立。</small><button id="applySlots" class="primary">套用為新版本</button></div>
+</dialog>
+<dialog id="workshop" class="studio-dialog" aria-labelledby="shopHeading">
+ <div class="row"><h4 id="shopHeading">曲木工坊</h4><small class="push" id="shopName"></small><button id="shopClose" class="icon" aria-label="放棄草稿並關閉">✕</button></div>
+ <div class="shape-layout">
+  <div class="shape-stage">
+   <div class="row shape-camera">
+    <button data-shop-view="isometric">等角</button><button data-shop-view="back">背面</button><button data-shop-view="front">正面</button><button data-shop-view="left">左側</button><button data-shop-view="right">右側</button><button data-shop-view="bottom">底部</button>
+   </div>
+   <div class="shape-viewport"><canvas id="shopCanvas"></canvas><span id="shopTip"></span></div>
+   <div><div class="row shape-toggle"><button id="shopBefore">原模型</button><button id="shopAfter">草稿</button><small id="shopSize" class="push"></small></div>
+    <div class="row" id="shopHistory"><button id="shopUndo">↶ 復原上一步</button><small id="shopSteps"></small></div>
+   </div>
+  </div>
+  <div class="shopTools">
+   <div class="shopNav"><button data-shop="rails">橫檔</button><button data-shop="bend">曲木</button><button data-shop="metal">五金</button><button data-shop="weave">管架編繩</button><button data-shop="finish">材質</button></div>
+   <div class="shopScroll">
+    <button id="shopAuto" class="wide secondary"></button>
+    <div id="shopPresets" role="group" aria-label="常用參數"></div>
+    <div data-shop-panel="rails">
+     <strong>新增背部橫檔</strong>
+     <p>從正面辨認左右。選擇下方框側，再點模型或勾選零件。分段背框可複選。</p>
+     <div class="row shopSides"><button id="shopLeft"></button><button id="shopRight"></button></div>
+     <div class="shopHeights"><label>新增道數<input id="shopN" type="number" min="1" max="6" step="1" placeholder="自動"></label><label>中心距地高度（mm）<input id="shopLevels" placeholder="例如 450，700，900" maxlength="100"></label></div>
+     <small id="shopCount">每個高度新增一道，最多六道。</small>
+     <div class="spec-grid"><label>檔高<input id="shopH" type="number" value="42" min="4" max="160"></label><label>厚度<input id="shopD" type="number" value="15" min="3" max="90"></label><label>拱度<input id="shopBow" type="number" value="12" min="0" max="150"></label></div>
+     <label class="row"><input type="checkbox" id="shopKeep" checked>補件後校回原外框</label>
+    </div>
+    <div data-shop-panel="bend" hidden>
+     <strong>調整連續側框</strong>
+     <p>適用於由滑橇連至扶手的雙側曲木。座墊、底框及外框固定，背部隨接合區移動。負值反向。</p>
+     <div id="shopArms"></div>
+     <div class="spec-grid"><label>頂部升高 mm<input id="shopRise" type="number" value="0" min="-40" max="40"></label><label>向後偏移 mm<input id="shopSweep" type="number" value="0" min="-40" max="40"></label></div>
+    </div>
+    <div data-shop-panel="metal" hidden>
+     <strong>分離外露螺栓頭</strong>
+     <p>選擇尚未貼圖的兩側框件，搜尋朝左右兩側的圓形突起。分離可見表面，保留原三角面。</p>
+     <div class="spec-grid"><label>最小直徑 mm<input id="shopMin" type="number" value="12" min="1" max="100"></label><label>最大直徑 mm<input id="shopMax" type="number" value="18" min="1" max="100"></label></div>
+     <button class="wide secondary" id="shopScan">搜尋五金</button><div id="shopHeads"></div>
+    </div>
+    <div data-shop-panel="weave" hidden>
+     <strong>1 · 拆出軟墊</strong>
+     <p>座墊、靠墊和管架黏成一片時使用。依厚度分開，再把軟墊補成封閉實體。</p>
+     <div class="row"><label>軟墊最小厚度 mm<input id="shopThick" type="number" value="45" min="15" max="200"></label></div>
+     <button class="wide secondary" id="shopSplit">拆出軟墊並加入草稿</button>
+     <strong>2 · 描出管子中心線</strong>
+     <p>由四支圓腳往上追蹤，左右取對稱。數值以中線為 x = 0、前方為負 y、地面為 z = 0，可直接修改。</p>
+     <button class="wide secondary" id="shopTrace">自動描管</button>
+     <div class="row"><label>管件<select id="shopTube"></select></label><label>半徑 mm<input id="shopRadius" type="number" min="2" max="60" step="any"></label></div>
+     <label>控制點，每行 x, y, z，可加彎曲半徑<textarea id="shopNodes" rows="7" spellcheck="false" maxlength="4000"></textarea></label>
+     <strong>依照片校正（選用）</strong>
+     <p>用畫布上 2 至 4 張已標視角的白底照片，自動求相機並調整主框、後腳與座圈。未拆分或描管時會先自動完成。</p>
+     <div class="spec-grid"><label>外框寬 mm<input id="shopKnownW" type="number" min="100" max="5000" step="any"></label><label>深 mm<input id="shopKnownD" type="number" min="100" max="5000" step="any"></label><label>高 mm<input id="shopKnownH" type="number" min="100" max="5000" step="any"></label></div>
+     <div class="row"><button class="wide secondary" id="shopPhoto">依照片校正</button><button class="secondary" id="shopPhotoStop" hidden>取消</button></div>
+     <div id="shopPhotoReport" hidden></div>
+     <strong>3 · 重建管架與編繩</strong>
+     <label class="row"><input type="checkbox" id="shopCords" checked>加上纏繩與側背編繩</label>
+     <div class="spec-grid" id="shopWeave"></div>
+     <label class="row"><input type="checkbox" id="shopFit" checked>座墊貼合新座圈，靠墊落在座墊上</label>
+     <div class="row"><label>靠墊寬 mm，0 為不變<input id="shopBackW" type="number" value="0" min="0" max="3000" step="any"></label></div>
+     <p>下方選取的零件會被新管架取代，預設為待重建骨架。</p>
+     <strong>4 · 軟墊整形（選用）</strong>
+     <p>把皺成一團的軟墊改成盒型墊（側帶加上下滾邊）或枕型墊（四周接縫）。保留原外框與平面輪廓，數值由各軟墊自身量得，可修改。網格不完整或形狀不適合時會說明原因並保留原形。</p>
+     <div id="shopCushions"></div>
+     <button class="wide secondary" id="shopShape">整形並加入草稿</button>
+    </div>
+    <div data-shop-panel="finish" hidden>
+     <strong>沿零件鋪設紋理</strong>
+     <p>先選擇材料和方向，再點選要共用此材質的零件。同種木料可分開設定直紋與彎紋。</p>
+     <div id="shopSamples"></div>
+     <div class="row shopSides" id="shopDirection"><button id="shopStraight">沿長軸</button><button id="shopBent">沿彎木</button></div>
+     <small id="shopGrainHint">彎木限側面呈連續 U 形的框件。</small>
+     <label>材質槽名稱<input id="shopSlot" maxlength="64" autocomplete="off" placeholder="留空用材料名稱；另填可分開換材質"></label>
+     <small id="shopCordHint" hidden>紋理沿繩子走，一格 8 × 8 mm。限掃掠成的繩、管與扁帶。</small>
+    </div>
+    <div id="shopPicker">
+     <div class="row"><strong id="shopPicked"></strong><button class="push" id="shopReset">清除選取</button></div>
+     <div id="shopList"></div>
+    </div>
+   </div>
+   <div id="shopStatus" role="status"></div>
+   <button id="shopAdd" class="wide secondary">加入草稿</button>
+   <button id="shopApply" class="wide primary" disabled>套用草稿為新版本</button>
+  </div>
+ </div>
+</dialog>
+<dialog id="photoFit" class="studio-dialog" aria-labelledby="photoFitHeading">
+ <div class="row"><h4 id="photoFitHeading">照片比對</h4><small id="photoFitTitle" class="push"></small><button class="icon" id="photoFitClose" aria-label="關閉照片比對">✕</button></div>
+ <p>用畫布上已標視角的 2 至 4 張白底照片求相機，看模型哪裡不像。</p>
+ <div id="photoFitViews"></div>
+ <div class="row"><strong id="photoFitScore"></strong><span class="push"></span><small class="photo-fit-key"><i></i>重合<i></i>僅照片<i></i>僅模型</small></div>
+ <div class="row" id="photoFitToggle" hidden><button id="photoFitBefore">原模型</button><button id="photoFitAfter">校正後</button></div>
+ <div id="photoFitReport" hidden></div>
+ <strong>依照片校正零件</strong>
+ <p>只處理分件網格模型。各零件可移動、伸縮、傾斜和收分，左右共用同一組數值，四腳保持落地，外框維持下列已知尺寸。</p>
+ <div class="spec-grid"><label>外框寬 mm<input id="photoFitWidth" type="number" min="100" max="5000" step="any"></label><label>深 mm<input id="photoFitDepth" type="number" min="100" max="5000" step="any"></label><label>高 mm<input id="photoFitHeight" type="number" min="100" max="5000" step="any"></label></div>
+ <div id="photoFitStatus" role="status" aria-live="polite"></div>
+ <div class="row"><button id="photoFitRun" class="secondary">依照片校正零件</button><button id="photoFitStop" class="secondary" hidden>取消</button><span class="push"></span><button id="photoFitApply" class="primary" disabled>套用為新版本</button></div>
+</dialog>
+<dialog id="structureDialog" class="studio-dialog" aria-labelledby="structureHeading">
+ <div class="row"><h4 id="structureHeading">結構與定尺</h4><small id="structureTitle" class="push"></small><button class="icon" id="structureClose" aria-label="關閉結構檢查">✕</button></div>
+ <div class="shape-layout">
+  <div class="shape-stage">
+   <div class="row shape-camera">
+    <button data-check-view="isometric">等角</button><button data-check-view="front">正面</button><button data-check-view="left">左側</button><button data-check-view="right">右側</button><button data-check-view="bottom">底面</button>
+    <span class="push"></span><button id="inspectWire">線框</button>
+   </div>
+   <div class="shape-viewport"><canvas id="structureCanvas"></canvas><button id="structureLegend" hidden title="取消標示"></button></div>
+   <div>
+    <div id="seatReadings" hidden aria-live="polite"></div>
+    <button id="seatFootprint" hidden data-check-view="top" title="切換到俯視圖，查看可坐範圍的水平投影"><span>估算可坐範圍</span><strong></strong><span>俯視 ↗</span></button>
+    <div class="row shape-toggle"><button id="structureBefore">原模型</button><button id="structureAfter" disabled>修改預覽</button><span class="push"></span><small id="structureSize"></small></div>
+   </div>
+  </div>
+  <div class="structure-tools">
+   <div class="structure-list">
+    <section id="textSizing">
+     <label for="dimensionRequest">文字定尺　<small>未指定的尺寸保持原值</small></label>
+     <div class="row"><input type="text" id="dimensionRequest" maxlength="180" placeholder="座高改為 44 公分，鎖定外框"><button id="runDimension" class="secondary">試算</button></div>
+     <small id="textStatus" role="status">可用 mm、cm、m，省略單位按 mm。例「座高提高 2 公分」。</small>
+     <table id="measuredChanges" hidden><thead><tr><th>實測 mm</th><th>原模型</th><th>修改後</th><th>差值</th></tr></thead><tbody></tbody></table>
+    </section>
+    <section>
+     <div class="row"><strong>原廠外框</strong><small class="push">mm</small><button id="clearSpec">清空</button></div>
+     <div class="spec-grid" id="specInputs">
+      <label>寬 W<input id="specWidth" type="number" min="1" max="10000" step="any"></label>
+      <label>深 D<input id="specDepth" type="number" min="1" max="10000" step="any"></label>
+      <label>高 H<input id="specHeight" type="number" min="1" max="10000" step="any"></label>
+     </div>
+     <label class="row seat-enable"><input type="checkbox" id="useSeatSpec"><strong>聯動座面與扶手</strong><small>留白鎖定原值</small></label>
+     <div id="seatInputs" hidden>
+      <div class="row"><label for="seatPart">座墊</label><select id="seatPart"></select><button id="locateSeat">定位</button></div>
+      <div class="spec-grid">
+       <label>座墊寬<input id="targetSeatWidth" type="number" min="1" max="10000" step="any"></label>
+       <label>座墊深<input id="targetSeatDepth" type="number" min="1" max="10000" step="any"></label>
+       <label>座高<input id="targetSeatHeight" type="number" min="1" max="10000" step="any"></label>
+      </div>
+      <div class="row"><strong>扶手</strong><small class="push" id="armType">僅選獨立扶手件</small><button id="locateArms">定位</button></div>
+      <div class="spec-grid">
+       <label>左側<select id="armLeft"></select></label>
+       <label>右側<select id="armRight"></select></label>
+       <label>扶手高<input id="targetArmHeight" type="number" min="1" max="10000" step="any"></label>
+      </div>
+      <small id="seatHint"></small>
+      <label class="row frame-choice"><input type="checkbox" id="preserveFrame" checked>優先保留支架截面<small>立柱角度可能改變</small></label>
+     </div>
+     <details id="profileControls" hidden>
+      <summary>支架輪廓微調　<small>外框與座面鎖定</small></summary>
+      <div class="spec-grid">
+       <label>前腳後收<input id="profileSetback" type="number" step="any" min="-30" max="30" placeholder="0"></label>
+       <label>單側外展<input id="profileSplay" type="number" step="any" min="-25" max="25" placeholder="0"></label>
+       <label>座框下移<input id="profileDrop" type="number" step="any" min="-30" max="30" placeholder="0"></label>
+      </div>
+      <small>限前緣齊座墊的四足扶手椅，正面朝 −Y。輸入位移參數（mm），負值反向，實際位移依接合位置漸變。請與定尺分開試算。</small>
+     </details>
+     <small id="specDelta"></small>
+     <button class="wide secondary" id="specPreview">試算保形定尺</button>
+     <details id="frameReport" hidden><summary></summary><div></div></details>
+    </section>
+    <section>
+     <div class="row"><strong>左右材質聯動</strong><span id="pairCount" class="badge"></span></div>
+     <div id="pairList"></div>
+    </section>
+    <section>
+     <div class="row"><strong>疑似腳柱分段</strong><span id="segmentCount" class="badge"></span></div>
+     <div id="segmentList"></div>
+     <small>點選查看分段及接縫。保留原零件，不自動焊接。</small>
+    </section>
+    <div id="structureNotice" role="status"></div>
+   </div>
+   <button id="seatAlert" hidden aria-controls="structureNotice"></button>
+   <button id="structureApply" class="wide primary" disabled>套用為新版本</button>
+  </div>
+ </div>
+</dialog>
+<dialog id="cleanDialog" class="studio-dialog" aria-labelledby="cleanHeading">
+ <div class="row"><h4 id="cleanHeading">自動整理</h4><small class="push" id="cleanTitle"></small><button class="icon" id="cleanClose" aria-label="關閉整理">✕</button></div>
+ <div class="shape-layout">
+  <div class="shape-stage">
+   <div class="row shape-camera">
+    <button data-clean-camera="isometric">等角</button><button data-clean-camera="front">正面</button><button data-clean-camera="side">側面</button><button data-clean-camera="bottom">底面</button><span class="push"></span><button id="cleanWire">線框</button>
+   </div>
+   <div class="shape-viewport"><canvas id="cleanCanvas"></canvas><img id="cleanRef" hidden alt="第一張方向參考圖"></div>
+    <div>
+     <div class="row shape-toggle"><button id="cleanBefore">原模型</button><button id="cleanAfter" disabled>整理預覽</button><span class="push"></span><small id="cleanCount"></small></div>
+     <div id="qualityPanel" hidden>
+      <div class="row"><strong>品質檢查</strong><small id="qualityState" role="status"></small></div>
+      <div id="qualityItems"></div>
+      <div id="qualityDetail"></div>
+     </div>
+    </div>
+  </div>
+  <div class="clean-controls">
+   <div class="row"><strong>整理項目</strong><span class="push"></span><small>本機運算</small></div>
+     <div class="spec-grid" id="auditTargets">
+      <label>核對寬 mm<input type="number" min="1" max="10000" step="any" placeholder="選填"></label>
+      <label>核對深 mm<input type="number" min="1" max="10000" step="any" placeholder="選填"></label>
+      <label>核對高 mm<input type="number" min="1" max="10000" step="any" placeholder="選填"></label>
+     </div>
+   <section><label><input type="checkbox" id="cleanYaw">依照片校正朝向</label><p id="yawInfo"></p></section>
+   <section><label><input type="checkbox" id="cleanJoin">併回微小碎片</label><p id="joinInfo"></p></section>
+   <section><label><input type="checkbox" id="cleanFeet">四腳或滑橇落地</label><p id="feetInfo"></p></section>
+   <section><label><input type="checkbox" id="cleanSlots">重新歸類材質槽</label><p id="slotsInfo"></p><div id="cleanSwatches"></div>
+    <label id="cleanSeatChoice" hidden><input type="checkbox" id="cleanKeepSeat">座墊獨立分槽</label>
+    <label id="cleanPairChoice" hidden><input type="checkbox" id="cleanPair" checked><span id="cleanPairText"></span></label>
+   </section>
+   <div id="cleanNotice" role="status"></div>
+   <button id="cleanApply" class="primary wide" disabled>套用為新版本</button>
+  </div>
+ </div>
+</dialog>
+<dialog id="shapeDialog" class="studio-dialog" aria-labelledby="shapeHeading">
+ <div class="row"><h4 id="shapeHeading">修形與減面</h4><small class="push" id="shapeTitle"></small><button class="icon" id="shapeClose" aria-label="關閉修形">✕</button></div>
+ <div class="shape-layout">
+  <div class="shape-stage">
+   <div class="row shape-camera">
+    <button data-camera="isometric" class="on">等角</button><button data-camera="front">正面</button><button data-camera="side">側面</button><button data-camera="top">頂面</button>
+    <span class="push"></span><button id="shapeHeat" hidden aria-pressed="false">位移色圖</button><button id="shapeWire" aria-pressed="false">線框</button>
+   </div>
+   <div class="shape-viewport"><canvas id="shapeCanvas"></canvas><div id="moveLegend" hidden>0 <i></i><span id="moveMax"></span></div></div>
+   <div class="row shape-toggle"><button id="shapeBefore" class="on" aria-pressed="true">原模型</button><button id="shapeAfter" disabled aria-pressed="false">修改預覽</button><span class="push"></span><small>拖曳旋轉 · 滾輪縮放</small></div>
+  </div>
+  <div class="shape-tools">
+   <div class="switch"><button data-shape="span" class="on">保形跨距</button><button data-shape="local">局部修形</button><button data-shape="reduce">減面</button><button data-shape="fit">依圖校正</button></div>
+   <section data-tool="fit" hidden>
+    <p>以正面或背面搭配側面試算寬深。總高固定。照片可能有透視誤差，實測尺寸請保持鎖定。</p>
+    <div class="row"><strong>固定尺寸</strong><label class="row"><input type="checkbox" id="lockWidth">寬</label><label class="row"><input type="checkbox" id="lockDepth">深</label></div>
+    <small id="fitSources"></small>
+    <div id="fitScores" aria-live="polite"></div>
+   </section>
+   <section data-tool="span">
+    <p>只拉伸中央區域，兩端隨跨距平移。先核對腳徑與橫撐接點。</p>
+    <label>調整方向<select id="spanAxis"><option value="0">寬度 · X</option><option value="1">深度 · Y</option></select></label>
+    <label>目標尺寸（mm）<input type="number" min="1" max="10000" step="any" id="spanTarget"></label>
+    <label>每端保護範圍 <output id="spanValue"></output><input type="range" id="spanProtect" min="10" max="40" step="5" value="25"></label>
+    <div class="span-track" aria-hidden="true"><span>平移</span><span>伸縮</span><span>平移</span></div>
+   </section>
+   <section data-tool="local" hidden>
+    <p>點模型選取零件。正值往外推，負值往內收，影響會往另一端遞減。</p>
+    <label>選取零件<select id="shapePart"></select></label>
+    <div class="row"><label>調整端<select id="shapeEnd"><option value="3">上方 +Z</option><option value="-3">下方 −Z</option><option value="-2">前方 −Y</option><option value="2">後方 +Y</option><option value="-1">左側 −X</option><option value="1">右側 +X</option></select></label>
+    <label>偏移（mm）<input id="shapeDelta" type="number" step="any" value="5"></label></div>
+    <label>影響深度 <output id="depthValue"></output><input type="range" min="20" max="80" step="5" value="50" id="shapeDepth"></label>
+   </section>
+   <section data-tool="reduce" hidden>
+    <p>優先保留邊界、銳邊與 UV 接縫。實際面數可能高於目標。</p>
+    <label>目標保留比例 <output id="ratioValue"></output><input id="shapeRatio" type="range" min="50" max="95" step="5" value="75"></label>
+    <small id="faceTarget"></small>
+   </section>
+   <button id="shapeRun" class="secondary wide">計算預覽</button>
+   <div class="shape-readout"><small>寬 × 深 × 高（mm）</small><code id="shapeDimensions"></code><strong id="shapeStats"></strong></div>
+   <div id="shapeNote" role="status"></div>
+   <button id="shapeApply" class="wide primary" disabled>套用為新版本</button>
+  </div>
+ </div>
+</dialog>
+<dialog id="library" class="studio-dialog" aria-labelledby="libraryHeading">
+ <div class="row lib-header"><h4 id="libraryHeading">資產庫</h4>
+  <div class="switch"><button id="libFurniture">家具</button><button id="libFinish">材質預設</button></div>
+  <span class="push"></span>
+  <button id="libImport" data-icon="import">匯入</button>
+  <input id="libFile" type="file" accept=".json,application/json" hidden>
+  <button id="libSave" class="primary">收藏目前家具</button>
+  <button id="libClose" class="icon" aria-label="關閉資產庫">✕</button>
+ </div>
+ <div class="lib-body">
+  <div class="lib-shelf">
+   <div class="row"><input type="search" id="libSearch" placeholder="搜尋名稱或分類" aria-label="搜尋名稱或分類"><select id="libCategory" aria-label="篩選分類"></select></div>
+   <div class="row"><small class="push" id="libCount"></small><label class="row"><input id="libMine" type="checkbox">只看我的收藏</label></div>
+   <div id="libItems" aria-label="收藏與內建項目"></div>
+  </div>
+  <div class="lib-detail">
+   <div class="lib-view"><canvas id="libCanvas"></canvas><div id="libChip" hidden></div><small id="libHint"></small></div>
+   <div class="row"><h4 id="libName" class="push"></h4><button id="libExport" class="icon" data-icon="download" title="匯出可攜檔"></button><button id="libRemove" hidden>移除</button></div>
+   <small id="libInfo"></small>
+   <div id="libPlace">
+    <div class="row"><select id="libAction" aria-label="加入方式"><option value="version">獨立載入為新版本</option><option value="right">併放於右側</option><option value="left">併放於左側</option></select>
+    <label id="libDistance" class="row" hidden>間距<input id="libGap" type="number" min="0" max="5000" step="any" value="100">mm</label></div>
+   </div>
+   <div id="libPaint" class="row" hidden>
+    <select id="libTarget" aria-label="套用零件"></select>
+    <select id="libScope" aria-label="材質範圍"><option value="slot">整個材質槽</option><option value="part">只改此件</option></select>
+   </div>
+   <button id="libApply" class="wide primary">加入畫布</button>
+  </div>
+ </div>
+ <div class="row lib-footer"><small class="push" id="libStatus" role="status"></small><small id="libStorage"></small></div>
+</dialog>
+<dialog id="libForm" aria-labelledby="libFormTitle">
+ <form id="libEntry">
+  <h4 id="libFormTitle">收藏目前家具</h4>
+  <label>名稱<input id="libLabel" required maxlength="80" autocomplete="off"></label>
+  <label>分類<input id="libTag" required maxlength="32" list="libTags" autocomplete="off"></label>
+  <datalist id="libTags"></datalist>
+  <div class="row" id="libSwatch" hidden><label class="row">顏色<input id="libColor" type="color"></label><label class="row">不透明度<input id="libAlpha" type="number" min="5" max="100" step="any">%</label></div>
+  <small id="libFormHint"></small>
+  <div class="row"><span class="push"></span><button id="libCancel" class="secondary" type="button">取消</button><button id="libConfirm" class="primary" type="submit">加入收藏</button></div>
+ </form>
+</dialog>
+<dialog id="settings">
+<h2>連接 Codex</h2><p id="connection-status"></p><p id="model-name"></p>
+<label>本機 Codex 執行檔<input id="codex-executable" placeholder="自動尋找 codex.exe"></label>
+<p>沿用本機的 ChatGPT 登入與適用額度。建模時會傳送要求、尺寸和參考圖片。畫布檔不儲存登入資訊。</p>
+<div class="row"><button id="browse-button" class="secondary">瀏覽</button><button id="connect-button" class="secondary">連接</button><button id="login-button" class="secondary">登入 ChatGPT</button></div>
+<hr>
+<h2>雲端 3D（Tripo3D）</h2><p id="tripo-status">尚未設定 Tripo3D API Key</p>
+<label>Tripo3D API Key<input id="tripo-api-key" type="password" autocomplete="off" placeholder="輸入 Tripo3D API Key (tsk_...)"></label>
+<p>金鑰僅存於本機 SketchUp 偏好設定，不寫入畫布檔。預設使用 Tripo v3.1 detailed 原生分件，獨立於 Codex 運作。</p>
+<div class="row"><button id="tripo-save" class="secondary">儲存金鑰</button><button id="tripo-test" class="secondary">測試連線與餘額</button><button id="tripo-clear" class="secondary">清除金鑰</button><span class="push"></span><button id="close-settings" class="primary">完成</button></div>
+</dialog>
+<dialog id="modal"><div id="dialogBody"></div><form method="dialog" class="row"><span class="push"></span><button value="cancel" class="secondary" id="no">取消</button><button value="ok" class="primary" id="yes">確定</button></form></dialog>
+<script src="model_viewport.js"></script>
+<script src="parametric.js"></script>
+<script src="workspace.js"></script>
+<script src="workspace_pack.js"></script>
+<script src="sample.js"></script>
+<script src="icons.js"></script>
+<script src="board.js"></script>
+<script src="revisions.js"></script>
+<script src="reference_cards.js"></script>
+<script src="canvas.js"></script>
+<script src="chair_forms.js"></script>
+<script src="multiview.js"></script>
+<script src="seating.js"></script>
+<script src="adaptive_forms.js"></script>
+<script src="refine.js"></script>
+<script src="assembly.js"></script>
+<script src="junctions.js"></script>
+<script src="mesh_contact.js"></script>
+<script src="assembly_quality.js"></script>
+<script src="solve_graph.js"></script>
+<script src="review_quality.js"></script>
+<script src="white_model.js"></script>
+<script src="photo_match.js"></script>
+<script src="material_match.js"></script>
+<script src="orient_model.js"></script>
+<script src="join_fragments.js"></script>
+<script src="level_feet.js"></script>
+<script src="runner_feet.js"></script>
+<script src="symmetry_slots.js"></script>
+<script src="leg_segments.js"></script>
+<script src="support_audit.js"></script>
+<script src="slot_audit.js"></script>
+<script src="quality_audit.js"></script>
+<script src="cleanup.js"></script>
+<script src="inspection.js"></script>
+<script src="span_edit.js"></script>
+<script src="spec_size.js"></script>
+<script src="seat_anchors.js"></script>
+<script src="seat_fit.js"></script>
+<script src="seat_guard.js"></script>
+<script src="seat_surface.js"></script>
+<script src="frame_sections.js"></script>
+<script src="joint_check.js"></script>
+<script src="seat_controls.js"></script>
+<script src="dimension_text.js"></script>
+<script src="structure_tools.js"></script>
+<script src="rail_builder.js"></script>
+<script src="hardware_split.js"></script>
+<script src="wood_path.js"></script>
+<script src="rope_uv.js"></script>
+<script src="workshop_ops.js"></script>
+<script src="part_suggest.js"></script>
+<script src="workshop_presets.js"></script>
+<script src="tube_trace.js"></script>
+<script src="soft_body.js"></script>
+<script src="tube_weave.js"></script>
+<script src="cushion_shape.js"></script>
+<script src="photo_trace.js"></script>
+<script src="part_fit.js"></script>
+<script src="photo_fit_panel.js"></script>
+<script src="workshop.js"></script>
+<script src="local_shape.js"></script>
+<script src="mesh_reduce.js"></script>
+<script src="proportion_fit.js"></script>
+<script src="shape_tools.js"></script>
+<script src="library_data.js"></script>
+<script src="library_reuse.js"></script>
+<script src="library.js"></script>
+<script src="panel.js"></script>
+</body>
+</html>
+

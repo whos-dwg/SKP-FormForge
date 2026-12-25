@@ -1,0 +1,13 @@
+# Generated deliveries, local fixtures, caches and native artifacts stay on disk only.
+/outputs/
+/work/
+/dist/
+/releases/
+/archive/
+node_modules/
+__pycache__/
+*.py[cod]
+*.skb
+*.skp
+*.rbz
+.env*
