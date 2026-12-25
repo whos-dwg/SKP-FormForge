@@ -2,6 +2,13 @@
 
 All notable changes to **SKP FormForge** are documented in this file.
 
+## [Unreleased]
+
+Available on `main`; not included in the `v1.7.0` downloads.
+
+### Changed
+- **Codex replies above the 96-part limit are kept**: small parts with the same colour and material are joined locally instead of discarding the whole model, without sending another request. Repeated parts are joined first in equal runs, then small neighbouring parts. The chat lists what was joined; joined parts can no longer be edited one by one. Replies above 500 parts, or above 60,000 vertices / 100,000 triangles, are still refused.
+
 ## [1.7.0] - 2026-12-25 (Pre-release)
 
 First public pre-release of **SKP FormForge** for Windows x64 / SketchUp 2025, consolidating the visual furniture modeling canvas, local editing workshop, and optional Codex & Tripo3D V3 integrations.

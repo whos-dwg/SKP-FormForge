@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 require 'json'
 require_relative 'profiles'
+require_relative 'part_limit'
 
 module Autosad
   module FurnitureStudio
@@ -143,6 +144,7 @@ module Autosad
         seen.empty? ? recipe : recipe.merge('parts'=>parts)
       end
 
+      # Returns [message, recipe, note]. note lists parts joined to meet the part cap.
       def self.decode(text, meshes = nil)
         raise ArgumentError, 'AI 回傳內容太大，請減少模型細節後再試。' if text.to_s.bytesize > 2 * 1024 * 1024
         object = JSON.parse(text)
@@ -151,9 +153,10 @@ module Autosad
         end
         recipe = object['recipe_json'].strip.empty? ? nil : JSON.parse(object['recipe_json'])
         resolved = resolve_meshes(recipe, meshes)
-        expanded = Profiles.expand(resolved)
-        yield recipe if block_given? && resolved.equal?(recipe) && !expanded.equal?(recipe)
-        [object['message'], expanded]
+        expanded, note = PartLimit.fit(Profiles.expand(resolved, limit: PartLimit::DRAFT_PARTS))
+        # A joined model no longer matches the compact source, so follow-ups must not reuse it.
+        yield recipe if block_given? && note.nil? && resolved.equal?(recipe) && !expanded.equal?(recipe)
+        [object['message'], expanded, note]
       rescue JSON::ParserError
         raise ArgumentError, 'AI 回覆不是有效的家具 JSON；目前模型未更動。'
       end

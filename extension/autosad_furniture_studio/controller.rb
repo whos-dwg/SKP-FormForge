@@ -746,7 +746,7 @@ module Autosad
           return
         end
         compact = nil
-        text, candidate = FurniturePrompt.decode(@final_text, @job_meshes) { |source| compact = source }
+        text, candidate, joined = FurniturePrompt.decode(@final_text, @job_meshes) { |source| compact = source }
         if candidate
           require_document!
           if @job_revision != @revision
@@ -765,8 +765,8 @@ module Autosad
           @compact = if compact && snapshot['root_pid'] && snapshot['recipe'] == normalized
                        { pid: snapshot['root_pid'], expanded: snapshot['recipe'], source: compact }
                      end
-          text = [text, measurement_note(snapshot)].compact.join("\n")
-          activity('候選模型已建立。可旋轉檢視、調整尺寸或描述修改。')
+          text = [text, joined, measurement_note(snapshot)].compact.join("\n")
+          activity(joined ? '候選模型已建立。零件超過上限，已合併小零件，請看對話中的清單。' : '候選模型已建立。可旋轉檢視、調整尺寸或描述修改。')
         else
           activity('AI 需要補充資訊。')
         end
@@ -904,8 +904,9 @@ module Autosad
               _, design = Parameters.decode(response,@family,@job_dimensions,@detail)
               draft = {'parameters'=>design} if design
             else
-              _, candidate = FurniturePrompt.decode(response, @job_meshes)
+              _, candidate, joined = FurniturePrompt.decode(response, @job_meshes)
               draft = {'recipe'=>Recipe.validate(candidate)} if candidate
+              draft['note'] = joined if draft && joined
             end
           rescue StandardError
             draft = nil

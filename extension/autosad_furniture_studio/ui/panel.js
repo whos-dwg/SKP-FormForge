@@ -1092,6 +1092,7 @@ let adviser=null,fitDeadline=0;
       followHost=false;
       canvas.add({...clean,elapsed:data.elapsed,title:'中斷草稿 · '+clean.recipe.name});
       fillSizes(measured());setMode('photo');syncControls();
+      if(data.note)appendMessage('assistant',data.note);
       toast('已找回本機草稿，請先核對模型。');
     }catch(e){reportError(e,false)}
   }

@@ -173,6 +173,34 @@ class ControllerStateTest < Minitest::Test
     refute busy?
   end
 
+  def crowded_response
+    recipe = { 'version'=>1, 'unit'=>'mm', 'name'=>'格柵櫃', 'parts'=>[
+      { 'id'=>'slat', 'name'=>'格柵', 'kind'=>'box', 'size'=>[8,20,860], 'position'=>[0,0,430], 'linear_count'=>120, 'step'=>[16,0,0] }
+    ] }
+    JSON.generate('message'=>'完成', 'recipe_json'=>JSON.generate(recipe))
+  end
+
+  def test_reply_over_the_part_limit_is_joined_staged_and_reported
+    @controller.instance_variable_set(:@final_text, crowded_response)
+    complete
+    assert_equal 60, @candidate.staged['parts'].length
+    assert_nil @controller.instance_variable_get(:@compact)
+    text = @messages.reverse.find { |m| m['event'] == 'chat_done' }.dig('data', 'text')
+    assert text.start_with?("完成\n")
+    assert_includes text, '格柵：120 件合為 60 件'
+    refute @messages.any? { |m| m['event'] == 'error' }
+    refute busy?
+  end
+
+  def test_draft_recovered_after_disconnect_is_joined_and_reported
+    @controller.instance_variable_set(:@final_text, crowded_response)
+    @controller.handle_message('method'=>'transport/exit','params'=>{'exitCode'=>2})
+    assert_nil @candidate.staged
+    assert_equal 'recoverable', @messages.last['event']
+    assert_equal 60, @messages.last.dig('data','recipe','parts').length
+    assert_includes @messages.last.dig('data','note'), '格柵：120 件合為 60 件'
+  end
+
   def test_unconfirmed_exit_after_edit_or_cancellation_cannot_offer_a_draft
     @controller.instance_variable_set(:@final_text, valid_response)
     @controller.document_changed
@@ -734,7 +762,7 @@ class ControllerStateTest < Minitest::Test
       { 'kind'=>'lathe', 'id'=>'top', 'profile'=>Array.new(12) { |n| [300,n] }, 'segments'=>200 }
     ] }
     encode = ->(r) { JSON.generate('message'=>'桌面', 'recipe_json'=>JSON.generate(r)) }
-    recipe = Autosad::FurnitureStudio::Recipe.validate(prompt.decode(encode.call(raw)).last)
+    recipe = Autosad::FurnitureStudio::Recipe.validate(prompt.decode(encode.call(raw))[1])
     @candidate.stage(recipe)
     @controller.dispatch('send', 'prompt'=>'將桌面改成灰色')
     @peer.reply('account'=>{'type'=>'chatgpt'})

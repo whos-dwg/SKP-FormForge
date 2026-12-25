@@ -80,9 +80,10 @@ test("a complete disconnected draft requires confirmation and stays local",async
   await app.emit("recoverable",{recipe:before.recipe});
   await app.by("no").click();
   assert.equal((await app.snapshot()).history.length,before.history.length);
-  await app.emit("recoverable",{recipe:before.recipe});
+  await app.emit("recoverable",{recipe:before.recipe,note:'格柵：120 件合為 60 件'});
   await app.by("yes").click();
   await frames(app.page);
+  assert.match(await app.page.locator('#messages').textContent(),/120 件合為 60 件/);
   assert.equal((await app.snapshot()).history.length,before.history.length+1);
   assert.equal(await app.matched(),false);
   assert(!(await app.requests()).some(x=>['apply_recipe','send'].includes(x.action)));

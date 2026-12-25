@@ -10,12 +10,13 @@ module Autosad
     module Profiles
       module_function
 
-      def expand(raw)
+      # limit: decoded AI replies may exceed the part cap here and are joined afterwards.
+      def expand(raw, limit: Recipe::MAX_PARTS)
         return raw unless raw.is_a?(Hash) && raw['parts'].is_a?(Array)
         parts = raw['parts']
         return raw unless parts.any? { |p| p.is_a?(Hash) && (%w[lathe rail loft].include?(p['kind']) || p.key?('radial_count') || p.key?('linear_count')) }
 
-        check(parts.length.between?(1, Recipe::MAX_PARTS), '零件數超出範圍')
+        check(parts.length.between?(1, limit), '零件數超出範圍')
         result = []
         vertices = triangles = 0
         parts.each_with_index do |source, i|
@@ -24,14 +25,14 @@ module Autosad
           step = nil
           if part.key?('linear_count')
             check(!part.key?('radial_count'), "#{path} 不可同時使用直線排列與環列")
-            count = integer(part.delete('linear_count'), 2, Recipe::MAX_PARTS, path)
+            count = integer(part.delete('linear_count'), 2, limit, path)
             step = Recipe.vector(part.delete('step'), "#{path}.step", -20_000, 20_000)
             check(step.any? { |v| v.abs >= 0.1 }, "#{path} 重複件不可完全重合")
           else
-            count = integer(part.fetch('radial_count', 1), 1, Recipe::MAX_PARTS, path)
+            count = integer(part.fetch('radial_count', 1), 1, limit, path)
             part.delete('radial_count')
           end
-          check(result.length + count <= Recipe::MAX_PARTS, "#{path} 排列後超過零件上限")
+          check(result.length + count <= limit, "#{path} 排列後超過零件上限")
           shape = case part['kind']
                   when 'lathe' then lathe(part, path)
                   when 'rail' then rail(part, path)

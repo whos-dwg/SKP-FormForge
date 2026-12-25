@@ -112,7 +112,7 @@ class ProfileTest < Minitest::Test
     [nil,0,0.049,1.01,'1'].each do |bad|
       assert_raises(Recipe::ValidationError){decode(raw.merge('opacity'=>bad))}
     end
-    [raw.merge('step'=>[0,0,0]),raw.merge('radial_count'=>2),raw.merge('linear_count'=>97)].each do |bad|
+    [raw.merge('step'=>[0,0,0]),raw.merge('radial_count'=>2),raw.merge('linear_count'=>501)].each do |bad|
       assert_raises(Recipe::ValidationError){decode(bad)}
     end
   end
@@ -123,11 +123,11 @@ class ProfileTest < Minitest::Test
      lathe.merge('flutes' => 20, 'amplitude' => 38), lathe.merge('segments' => 1_000_000),
      lathe.merge('segments' => 512, 'profile' => Array.new(30) { |i| [5,i] }),
      lathe.merge('radial_count' => 80, 'segments' => 320), rail.merge('path' => [[0,0],[0,2],[0,0]]),
-     rail.merge('path' => [[1,1],[1,1]]), rail.merge('radial_count' => 97), rail.merge('unknown' => true),
+     rail.merge('path' => [[1,1],[1,1]]), rail.merge('radial_count' => 501), rail.merge('unknown' => true),
      rail.merge('width' => 10), rail.merge('radius' => -4)].each do |bad|
       assert_raises(Recipe::ValidationError) { decode(bad) }
     end
     assert_raises(Recipe::ValidationError) { decode(rail.merge('radial_count'=>2), lathe.merge('id'=>'leg_2')) }
-    assert_raises(Recipe::ValidationError) { decode(rail.merge('radial_count'=>96), lathe) }
+    assert_raises(Recipe::ValidationError) { Autosad::FurnitureStudio::Profiles.expand({ 'parts'=>[rail.merge('radial_count'=>96), lathe] }) }
   end
 end
